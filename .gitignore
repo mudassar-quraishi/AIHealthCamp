@@ -23,9 +23,6 @@ uipath/**/CLAUDE.md
 *.pdf
 *.pptx
 *.docx
-!/CampPulse_AI_PPT.pptx
-!/CampPulse_AI_Project_Report.docx
-!/CampPulseAI_Research Paper.pdf
 *.tex
 *.aux
 *.toc
@@ -84,6 +81,12 @@ uipath/**/.templates/
 uipath/**/Data/Input/*
 uipath/**/Data/Output/*
 uipath/**/Data/Reports/*
+
+# ==============================================================================
+# Local Launcher & Tunnel Scripts (kept locally)
+# ==============================================================================
+/run.bat
+/start_tunnel_demo.ps1
 
 # ==============================================================================
 # IDE & OS Files
