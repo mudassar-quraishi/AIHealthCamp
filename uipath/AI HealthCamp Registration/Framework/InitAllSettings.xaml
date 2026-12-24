@@ -1,0 +1,67 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="InitAllSettings"
+  xmlns:this="clr-namespace:"
+  this:InitAllSettings.in_OverrideDataPath=""
+  this:InitAllSettings.in_BackendBaseUrl=""
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_OverrideDataPath" Type="InArgument(x:String)" />
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="out_DataPath" Type="OutArgument(x:String)" />
+    <x:Property Name="out_BackendBaseUrl" Type="OutArgument(x:String)" />
+    <x:Property Name="out_RobotId" Type="OutArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Initialize CampPulse RPA Configuration" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="cwd" />
+      <Variable x:TypeArguments="x:String" Name="candidateRel" />
+    </Sequence.Variables>
+    <Assign DisplayName="Resolve CWD" sap2010:WorkflowViewState.IdRef="Assign_1">
+      <Assign.To><OutArgument x:TypeArguments="x:String">[cwd]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[Environment.CurrentDirectory]</InArgument></Assign.Value>
+    </Assign>
+    <Assign DisplayName="Compute Relative Data Candidate" sap2010:WorkflowViewState.IdRef="Assign_2">
+      <Assign.To><OutArgument x:TypeArguments="x:String">[candidateRel]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[Path.GetFullPath(Path.Combine(cwd, "..\..\data"))]</InArgument></Assign.Value>
+    </Assign>
+    <Assign DisplayName="Select Active DataPath Dynamically" sap2010:WorkflowViewState.IdRef="Assign_3">
+      <Assign.To><OutArgument x:TypeArguments="x:String">[out_DataPath]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[If(Not String.IsNullOrWhiteSpace(in_OverrideDataPath), in_OverrideDataPath, If(Directory.Exists(candidateRel), candidateRel, Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AI Health Camp\data"))))]</InArgument></Assign.Value>
+    </Assign>
+    <Assign DisplayName="Set Backend Base URL" sap2010:WorkflowViewState.IdRef="Assign_4">
+      <Assign.To><OutArgument x:TypeArguments="x:String">[out_BackendBaseUrl]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[If(Not String.IsNullOrWhiteSpace(in_BackendBaseUrl), in_BackendBaseUrl, "http://127.0.0.1:8001")]</InArgument></Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign Deterministic Local Robot ID" sap2010:WorkflowViewState.IdRef="Assign_5">
+      <Assign.To><OutArgument x:TypeArguments="x:String">[out_RobotId]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">["uipath-robot-" &amp; Environment.MachineName.ToLowerInvariant()]</InArgument></Assign.Value>
+    </Assign>
+  </Sequence>
+</Activity>

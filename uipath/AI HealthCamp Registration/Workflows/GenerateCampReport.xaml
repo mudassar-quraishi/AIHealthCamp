@@ -1,0 +1,130 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="GenerateCampReport"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ue="clr-namespace:UiPath.Excel;assembly=UiPath.Excel.Activities"
+  xmlns:ueab="clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_DataPath" Type="InArgument(x:String)" />
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotApiKey" Type="InArgument(x:String)" />
+    <x:Property Name="in_JobUid" Type="InArgument(x:String)" />
+    <x:Property Name="out_Success" Type="OutArgument(x:Boolean)" />
+    <x:Property Name="out_ResultJson" Type="OutArgument(x:String)" />
+    <x:Property Name="out_ErrorMessage" Type="OutArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Excel</x:String>
+      <x:String>UiPath.Excel.Model</x:String>
+      <x:String>UiPath.Excel.Activities.Business</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities.Design</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="GenerateCampReport Workflow" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="reportsDir" />
+      <Variable x:TypeArguments="x:String" Name="reportPath" />
+      <Variable x:TypeArguments="x:Int32" Name="regFileCount" Default="0" />
+      <Variable x:TypeArguments="x:Boolean" Name="reportExists" Default="False" />
+    </Sequence.Variables>
+    <Assign sap2010:WorkflowViewState.IdRef="Assign_1">
+      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+    </Assign>
+    <TryCatch DisplayName="Generate Automated Excel Summary Report" sap2010:WorkflowViewState.IdRef="TryCatch_1">
+      <TryCatch.Try>
+        <Sequence DisplayName="Compile Camp Metrics &amp; Export Workbook" sap2010:WorkflowViewState.IdRef="Sequence_2">
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Dir">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[reportsDir]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(in_DataPath, "reports")]</InArgument></Assign.Value>
+          </Assign>
+          <ui:CreateDirectory ContinueOnError="True" DisplayName="Ensure Reports Folder" Path="[reportsDir]" sap2010:WorkflowViewState.IdRef="CreateDirectory_1" />
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Path">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[reportPath]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(reportsDir, "UiPath_CampReport_" &amp; Now.ToString("yyyyMMdd_HHmmss") &amp; ".xlsx")]</InArgument></Assign.Value>
+          </Assign>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Cnt">
+            <Assign.To><OutArgument x:TypeArguments="x:Int32">[regFileCount]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(Directory.Exists(Path.Combine(in_DataPath, "confirmations")), Directory.GetFiles(Path.Combine(in_DataPath, "confirmations"), "*.txt").Length, 0)]</InArgument></Assign.Value>
+          </Assign>
+          <ueab:ExcelProcessScopeX DisplayAlerts="False" ExistingProcessAction="{x:Null}" FileConflictResolution="CloseWithoutSaving" LaunchMethod="Automation" LaunchTimeout="{x:Null}" MacroSettings="{x:Null}" ProcessMode="AlwaysCreateNew" ShowExcelWindow="False" DisplayName="Excel Report Scope" sap2010:WorkflowViewState.IdRef="ExcelProcessScopeX_1">
+            <ueab:ExcelProcessScopeX.Body>
+              <ActivityAction x:TypeArguments="ui:IExcelProcess">
+                <ActivityAction.Argument><DelegateInArgument x:TypeArguments="ui:IExcelProcess" Name="ExcelScope" /></ActivityAction.Argument>
+                <ueab:ExcelApplicationCard AutoSave="True" CreateNewFile="True" DisplayName="Build Camp Report Workbook" ResizeWindow="None" WorkbookPath="[reportPath]" sap2010:WorkflowViewState.IdRef="ExcelApplicationCard_1">
+                  <ueab:ExcelApplicationCard.Body>
+                    <ActivityAction x:TypeArguments="ue:IWorkbookQuickHandle">
+                      <ActivityAction.Argument><DelegateInArgument x:TypeArguments="ue:IWorkbookQuickHandle" Name="ReportExcel" /></ActivityAction.Argument>
+                      <Sequence DisplayName="Populate Report Summary Cells" sap2010:WorkflowViewState.IdRef="Sequence_Cells">
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;A1&quot;)]" DisplayName="Write Header A1" Value="[&quot;CampPulse AI 2.0 Automated UiPath Report&quot;]" sap2010:WorkflowViewState.IdRef="WriteCellX_1" />
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;A2&quot;)]" DisplayName="Write Timestamp Label" Value="[&quot;Generated At&quot;]" sap2010:WorkflowViewState.IdRef="WriteCellX_2" />
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;B2&quot;)]" DisplayName="Write Timestamp Value" Value="[Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)]" sap2010:WorkflowViewState.IdRef="WriteCellX_3" />
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;A3&quot;)]" DisplayName="Write Confirmations Label" Value="[&quot;Confirmation Files Count&quot;]" sap2010:WorkflowViewState.IdRef="WriteCellX_4" />
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;B3&quot;)]" DisplayName="Write Confirmations Count" Value="[regFileCount]" sap2010:WorkflowViewState.IdRef="WriteCellX_5" />
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;A4&quot;)]" DisplayName="Write Engine Label" Value="[&quot;Generated By&quot;]" sap2010:WorkflowViewState.IdRef="WriteCellX_6" />
+                        <ueab:WriteCellX Cell="[ReportExcel.Sheet(&quot;Sheet1&quot;).Cell(&quot;B4&quot;)]" DisplayName="Write Engine Value" Value="[&quot;UiPath Robot GenerateCampReport.xaml&quot;]" sap2010:WorkflowViewState.IdRef="WriteCellX_7" />
+                      </Sequence>
+                    </ActivityAction>
+                  </ueab:ExcelApplicationCard.Body>
+                </ueab:ExcelApplicationCard>
+              </ActivityAction>
+            </ueab:ExcelProcessScopeX.Body>
+          </ueab:ExcelProcessScopeX>
+          <ui:PathExists Resource="{x:Null}" DisplayName="Verify Generated Report File" Exists="[reportExists]" Path="[reportPath]" PathType="File" sap2010:WorkflowViewState.IdRef="PathExists_1" />
+          <If Condition="[Not reportExists]" DisplayName="Assert Report Persisted" sap2010:WorkflowViewState.IdRef="If_1">
+            <If.Then>
+              <Throw Exception="[New System.IO.IOException(&quot;Generated Excel report missing after save.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_1" />
+            </If.Then>
+          </If>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_OutJson">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[out_ResultJson]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[New JObject(New JProperty("report_path", reportPath), New JProperty("confirmation_files_counted", regFileCount), New JProperty("verified", True)).ToString()]</InArgument></Assign.Value>
+          </Assign>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Ok">
+            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+          </Assign>
+        </Sequence>
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument>
+            <Assign sap2010:WorkflowViewState.IdRef="Assign_Err">
+              <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorMessage]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:String">[exception.Message]</InArgument></Assign.Value>
+            </Assign>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+  </Sequence>
+</Activity>

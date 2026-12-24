@@ -1,0 +1,291 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Main"
+  xmlns:this="clr-namespace:"
+  this:Main.in_BackendBaseUrl=""
+  this:Main.in_RobotApiKey=""
+  this:Main.in_DataPath=""
+  this:Main.in_JobUid=""
+  this:Main.in_RequestId=""
+  VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sc="clr-namespace:System.Collections;assembly=System.Private.CoreLib"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotApiKey" Type="InArgument(x:String)" />
+    <x:Property Name="in_DataPath" Type="InArgument(x:String)" />
+    <x:Property Name="in_JobUid" Type="InArgument(x:String)" />
+    <x:Property Name="in_RequestId" Type="InArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="CampPulse AI 2.0 Central RPA Dispatcher" sap2010:WorkflowViewState.IdRef="Sequence_Main">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="dataPath" Default="" />
+      <Variable x:TypeArguments="x:String" Name="backendUrl" Default="" />
+      <Variable x:TypeArguments="x:String" Name="robotId" Default="" />
+      <Variable x:TypeArguments="x:String" Name="pendingDir" Default="" />
+      <Variable x:TypeArguments="s:String[]" Name="pendingFiles" />
+      <Variable x:TypeArguments="x:Boolean" Name="wfSuccess" Default="False" />
+      <Variable x:TypeArguments="x:String" Name="wfRegId" Default="" />
+      <Variable x:TypeArguments="x:String" Name="wfResultJson" Default="{}" />
+      <Variable x:TypeArguments="x:String" Name="wfError" Default="" />
+      <Variable x:TypeArguments="x:Boolean" Name="hasJob" Default="False" />
+      <Variable x:TypeArguments="x:String" Name="claimedJobUid" Default="" />
+      <Variable x:TypeArguments="x:String" Name="claimedJobType" Default="" />
+      <Variable x:TypeArguments="x:String" Name="claimedPayloadJson" Default="{}" />
+      <Variable x:TypeArguments="x:Int32" Name="queueLoopCount" Default="0" />
+    </Sequence.Variables>
+    <TryCatch DisplayName="Top-Level Dispatcher Guard" sap2010:WorkflowViewState.IdRef="TryCatch_Main">
+      <TryCatch.Try>
+        <Sequence DisplayName="Execute Initialization, Pending Intake &amp; HTTP Queue Dispatch" sap2010:WorkflowViewState.IdRef="Sequence_Run">
+          <ui:InvokeWorkflowFile DisplayName="Initialize Settings" WorkflowFileName="Framework\InitAllSettings.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_Init">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_OverrideDataPath">[in_DataPath]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[in_BackendBaseUrl]</InArgument>
+              <OutArgument x:TypeArguments="x:String" x:Key="out_DataPath">[dataPath]</OutArgument>
+              <OutArgument x:TypeArguments="x:String" x:Key="out_BackendBaseUrl">[backendUrl]</OutArgument>
+              <OutArgument x:TypeArguments="x:String" x:Key="out_RobotId">[robotId]</OutArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+          <Assign DisplayName="Resolve Pending Directory" sap2010:WorkflowViewState.IdRef="Assign_PendDir">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[pendingDir]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(dataPath, "pending")]</InArgument></Assign.Value>
+          </Assign>
+          <ui:CreateDirectory ContinueOnError="True" DisplayName="Ensure Pending Folder Exists" Path="[pendingDir]" sap2010:WorkflowViewState.IdRef="CreateDirectory_1" />
+          <Assign DisplayName="Enumerate Pending Registration JSONs" sap2010:WorkflowViewState.IdRef="Assign_PendFiles">
+            <Assign.To><OutArgument x:TypeArguments="s:String[]">[pendingFiles]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="s:String[]">[Directory.GetFiles(pendingDir, "*.json")]</InArgument></Assign.Value>
+          </Assign>
+          <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Process Pending Registration Files" Values="[pendingFiles]" sap2010:WorkflowViewState.IdRef="ForEach_Pending">
+            <ui:ForEach.Body>
+              <ActivityAction x:TypeArguments="x:String">
+                <ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:String" Name="filePath" /></ActivityAction.Argument>
+                <Sequence DisplayName="Invoke RegisterPatient Workflow" sap2010:WorkflowViewState.IdRef="Sequence_PendItem">
+                  <ui:InvokeWorkflowFile DisplayName="Register Patient From File" WorkflowFileName="Workflows\RegisterPatient.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_RegFile">
+                    <ui:InvokeWorkflowFile.Arguments>
+                      <InArgument x:TypeArguments="x:String" x:Key="in_DataPath">[dataPath]</InArgument>
+                      <InArgument x:TypeArguments="x:String" x:Key="in_PendingFilePath">[filePath]</InArgument>
+                      <InArgument x:TypeArguments="x:String" x:Key="in_PayloadJson">[""]</InArgument>
+                      <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                      <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                      <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[in_JobUid]</InArgument>
+                      <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                      <OutArgument x:TypeArguments="x:String" x:Key="out_RegistrationId">[wfRegId]</OutArgument>
+                      <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                      <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                    </ui:InvokeWorkflowFile.Arguments>
+                  </ui:InvokeWorkflowFile>
+                </Sequence>
+              </ActivityAction>
+            </ui:ForEach.Body>
+          </ui:ForEach>
+          <If Condition="[Not String.IsNullOrWhiteSpace(in_RobotApiKey)]" DisplayName="Run Controlled HTTP Queue Poll Only When API Key Supplied" sap2010:WorkflowViewState.IdRef="If_HttpQueue">
+            <If.Then>
+              <ui:InterruptibleWhile DisplayName="Claim &amp; Dispatch Up To 5 Queued Jobs" MaxIterations="[5]" sap2010:WorkflowViewState.IdRef="InterruptibleWhile_1">
+                <ui:InterruptibleWhile.Condition>
+                  <VisualBasicValue x:TypeArguments="x:Boolean" ExpressionText="queueLoopCount &lt; 5" />
+                </ui:InterruptibleWhile.Condition>
+                <ui:InterruptibleWhile.Body>
+                  <Sequence DisplayName="Queue Poll Iteration" sap2010:WorkflowViewState.IdRef="Sequence_QueueIter">
+                    <Assign sap2010:WorkflowViewState.IdRef="Assign_IncLoop">
+                      <Assign.To><OutArgument x:TypeArguments="x:Int32">[queueLoopCount]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Int32">[queueLoopCount + 1]</InArgument></Assign.Value>
+                    </Assign>
+                    <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="Heartbeat &amp; Claim Next Job" WorkflowFileName="Framework\GetNextJob.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_GetNext">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_RobotId">[robotId]</InArgument>
+                        <OutArgument x:TypeArguments="x:Boolean" x:Key="out_HasJob">[hasJob]</OutArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_JobUid">[claimedJobUid]</OutArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_JobType">[claimedJobType]</OutArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_PayloadJson">[claimedPayloadJson]</OutArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                    <If Condition="[Not hasJob]" DisplayName="Exit Poll Loop Gracefully When Queue Empty" sap2010:WorkflowViewState.IdRef="If_NoJob">
+                      <If.Then>
+                        <ui:Break DisplayName="No More Queued Jobs" sap2010:WorkflowViewState.IdRef="Break_1" />
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Route Claimed Job by JobType" sap2010:WorkflowViewState.IdRef="Sequence_SwitchWrap">
+                          <Switch x:TypeArguments="x:String" DisplayName="Switch on job_type" sap2010:WorkflowViewState.IdRef="Switch_1">
+                            <Switch.Expression>
+                              <InArgument x:TypeArguments="x:String">
+                                <VisualBasicValue x:TypeArguments="x:String" ExpressionText="claimedJobType" />
+                              </InArgument>
+                            </Switch.Expression>
+                            <Sequence x:Key="REGISTER_PATIENT" DisplayName="Dispatch REGISTER_PATIENT" sap2010:WorkflowViewState.IdRef="Sequence_CaseReg">
+                              <ui:InvokeWorkflowFile DisplayName="Run RegisterPatient" WorkflowFileName="Workflows\RegisterPatient.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseReg">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_DataPath">[dataPath]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_PendingFilePath">[""]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_PayloadJson">[claimedPayloadJson]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_RegistrationId">[wfRegId]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Sequence x:Key="PROCESS_PRESCRIPTION" DisplayName="Dispatch PROCESS_PRESCRIPTION" sap2010:WorkflowViewState.IdRef="Sequence_CaseRx">
+                              <ui:InvokeWorkflowFile DisplayName="Run ProcessPrescription" WorkflowFileName="Workflows\ProcessPrescription.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseRx">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_PayloadJson">[claimedPayloadJson]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Sequence x:Key="LOOKUP_MEDICINE" DisplayName="Dispatch LOOKUP_MEDICINE" sap2010:WorkflowViewState.IdRef="Sequence_CaseMed">
+                              <ui:InvokeWorkflowFile DisplayName="Run LookupMedicine" WorkflowFileName="Workflows\LookupMedicine.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseMed">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_PayloadJson">[claimedPayloadJson]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Sequence x:Key="SEND_REMINDER" DisplayName="Dispatch SEND_REMINDER" sap2010:WorkflowViewState.IdRef="Sequence_CaseRem">
+                              <ui:InvokeWorkflowFile DisplayName="Run SendMedicationReminder" WorkflowFileName="Workflows\SendMedicationReminder.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseRem">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_PayloadJson">[claimedPayloadJson]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Sequence x:Key="GENERATE_REPORT" DisplayName="Dispatch GENERATE_REPORT" sap2010:WorkflowViewState.IdRef="Sequence_CaseRep">
+                              <ui:InvokeWorkflowFile DisplayName="Run GenerateCampReport" WorkflowFileName="Workflows\GenerateCampReport.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseRep">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_DataPath">[dataPath]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Sequence x:Key="RECONCILE_RECORDS" DisplayName="Dispatch RECONCILE_RECORDS" sap2010:WorkflowViewState.IdRef="Sequence_CaseRec">
+                              <ui:InvokeWorkflowFile DisplayName="Run ReconcileRecords" WorkflowFileName="Workflows\ReconcileRecords.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseRec">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_DataPath">[dataPath]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Sequence x:Key="RECOVER_JOB" DisplayName="Dispatch RECOVER_JOB" sap2010:WorkflowViewState.IdRef="Sequence_CaseCov">
+                              <ui:InvokeWorkflowFile DisplayName="Run RecoverFailedJob" WorkflowFileName="Workflows\RecoverFailedJob.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_CaseCov">
+                                <ui:InvokeWorkflowFile.Arguments>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_DataPath">[dataPath]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_PayloadJson">[claimedPayloadJson]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                                  <OutArgument x:TypeArguments="x:Boolean" x:Key="out_Success">[wfSuccess]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ResultJson">[wfResultJson]</OutArgument>
+                                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[wfError]</OutArgument>
+                                </ui:InvokeWorkflowFile.Arguments>
+                              </ui:InvokeWorkflowFile>
+                            </Sequence>
+                            <Switch.Default>
+                              <Sequence DisplayName="Unsupported Job Type" sap2010:WorkflowViewState.IdRef="Sequence_CaseDef">
+                                <Assign sap2010:WorkflowViewState.IdRef="Assign_DefFail">
+                                  <Assign.To><OutArgument x:TypeArguments="x:Boolean">[wfSuccess]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign sap2010:WorkflowViewState.IdRef="Assign_DefMsg">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[wfError]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[$"Unsupported job_type '{claimedJobType}'"]</InArgument></Assign.Value>
+                                </Assign>
+                              </Sequence>
+                            </Switch.Default>
+                          </Switch>
+                          <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="Update Backend Job Outcome" WorkflowFileName="Framework\UpdateJobStatus.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_UpdJob">
+                            <ui:InvokeWorkflowFile.Arguments>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[backendUrl]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_RobotId">[robotId]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[claimedJobUid]</InArgument>
+                              <InArgument x:TypeArguments="x:Boolean" x:Key="in_Success">[wfSuccess]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_ResultJson">[wfResultJson]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_ErrorCode">[If(wfSuccess, "", "UIPATH_WORKFLOW_ERROR")]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_ErrorMessage">[wfError]</InArgument>
+                              <InArgument x:TypeArguments="x:String" x:Key="in_ErrorCategory">["RECOVERABLE"]</InArgument>
+                            </ui:InvokeWorkflowFile.Arguments>
+                          </ui:InvokeWorkflowFile>
+                        </Sequence>
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </ui:InterruptibleWhile.Body>
+              </ui:InterruptibleWhile>
+            </If.Then>
+          </If>
+        </Sequence>
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument>
+            <ui:LogMessage DisplayName="Log Top-Level Dispatcher Failure" Level="Error" sap2010:WorkflowViewState.IdRef="LogMessage_Fatal">
+              <ui:LogMessage.Message>
+                <InArgument x:TypeArguments="x:Object">[$"[Main Dispatcher] Unhandled failure: {exception.Message}"]</InArgument>
+              </ui:LogMessage.Message>
+            </ui:LogMessage>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+  </Sequence>
+</Activity>

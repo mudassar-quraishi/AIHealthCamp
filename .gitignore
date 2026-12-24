@@ -1,9 +1,93 @@
+# ==============================================================================
+# Environment & Local Secrets
+# ==============================================================================
+.env
+.env.*
+!.env.example
+*.env
+backend/.env
+backend/.dev_secrets.json
 
-################################################################################
-# Added by UiPath Studio
-# Prevent caching and local artifacts from being committed
-################################################################################
-.local
-################################################################################
-# End of UiPath Studio common ignores
-################################################################################
+# ==============================================================================
+# Documentation, Presentations, Design Mockups & Reports
+# ==============================================================================
+/docs/
+/research/
+/stitch_screens/
+/CAMPPULSE_AI_COMPLETE_REPORT.md
+/PROJECT_PRESENTATION_DOCUMENTATION.md
+uipath/**/AGENTS.md
+uipath/**/CLAUDE.md
+
+# Office, Presentation & LaTeX Documents / Build Artifacts
+*.pdf
+*.pptx
+*.docx
+*.tex
+*.aux
+*.toc
+*.out
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+backend/generate_documentation_pdf.py
+backend/test_xe.*
+
+# ==============================================================================
+# Python & FastAPI
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+
+# ==============================================================================
+# Node / React / Vite Frontend
+# ==============================================================================
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.local
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ==============================================================================
+# Runtime Data, Private Vault & Generated Spreadsheets
+# ==============================================================================
+/data/
+~$*
+
+# ==============================================================================
+# UiPath Studio Caches & Runtime Folders (keeps Main.xaml, Workflows & .nupkg)
+# ==============================================================================
+uipath/**/.local/
+uipath/**/.objects/
+uipath/**/.screenshots/
+uipath/**/.tmh/
+uipath/**/.entities/
+uipath/**/.settings/
+uipath/**/.project/
+uipath/**/.templates/
+uipath/**/Data/Input/*
+uipath/**/Data/Output/*
+uipath/**/Data/Reports/*
+
+# ==============================================================================
+# IDE & OS Files
+# ==============================================================================
+.vscode/
+.idea/
+*.sw?
+.DS_Store
+Thumbs.db
+desktop.ini

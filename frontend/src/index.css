@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary: #00050e;
+  --color-primary-container: #0b1f33;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #7587a0;
+  --color-primary-fixed: #d1e4ff;
+  --color-secondary: #006b5c;
+  --color-secondary-container: #6ff5dc;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #007061;
+  --color-secondary-fixed: #72f8df;
+  --color-background: #f7fafd;
+  --color-surface: #f7fafd;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f1f4f7;
+  --color-surface-container: #ebeef1;
+  --color-surface-container-high: #e5e8eb;
+  --color-surface-container-highest: #e0e3e6;
+  --color-on-surface: #181c1e;
+  --color-on-surface-variant: #44474c;
+  --color-outline: #74777d;
+  --color-outline-variant: #c4c6cd;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #93000a;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  *, ::before, ::after {
+    border-color: #e2e8f0;
+  }
+
+  html.dark *, html.dark ::before, html.dark ::after {
+    border-color: #1e293b;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    background-color: #f7fafd;
+    color: #181c1e;
+  }
+
+  h1, h2, h3 {
+    font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    background-color: #ffffff;
+    color: #0f172a;
+    border-color: #cbd5e1;
+  }
+
+  html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  html.dark select,
+  html.dark textarea {
+    background-color: #0f172a;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+
+  html.dark body {
+    background-color: #09111d;
+    color: #e2e8f0;
+  }
+
+  html.large-text {
+    font-size: 18px;
+  }
+}
+
+.font-headline-xl, .font-headline-lg, .font-headline-sm {
+  font-family: 'Manrope', 'Inter', sans-serif;
+}
+
+.font-label-md, .font-label-sm, .font-body-lg, .font-body-md {
+  font-family: 'Inter', sans-serif;
+}
+
+.font-code-sm {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c4c6cd;
+  border-radius: 9999px;
+}
+
+@media print {
+  header, footer, nav, aside, button, .no-print {
+    display: none !important;
+  }
+  #credentialPassCard {
+    box-shadow: none !important;
+    border: 1px solid #74777d !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 720px !important;
+  }
+}

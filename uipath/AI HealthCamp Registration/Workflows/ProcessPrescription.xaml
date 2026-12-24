@@ -1,0 +1,118 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="ProcessPrescription"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_PayloadJson" Type="InArgument(x:String)" />
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotApiKey" Type="InArgument(x:String)" />
+    <x:Property Name="in_JobUid" Type="InArgument(x:String)" />
+    <x:Property Name="out_Success" Type="OutArgument(x:Boolean)" />
+    <x:Property Name="out_ResultJson" Type="OutArgument(x:String)" />
+    <x:Property Name="out_ErrorMessage" Type="OutArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Web.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Web.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="ProcessPrescription Workflow" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="njl:JObject" Name="payloadObj" />
+      <Variable x:TypeArguments="x:String" Name="rxIdStr" />
+      <Variable x:TypeArguments="x:Int32" Name="apiStatus" Default="0" />
+      <Variable x:TypeArguments="x:String" Name="apiResp" Default="" />
+      <Variable x:TypeArguments="njl:JObject" Name="resObj" />
+    </Sequence.Variables>
+    <Assign sap2010:WorkflowViewState.IdRef="Assign_1">
+      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+    </Assign>
+    <TryCatch DisplayName="Guarded Prescription Orchestration" sap2010:WorkflowViewState.IdRef="TryCatch_1">
+      <TryCatch.Try>
+        <Sequence DisplayName="Invoke Backend AI Extraction via Robot Auth" sap2010:WorkflowViewState.IdRef="Sequence_2">
+          <ui:DeserializeJson x:TypeArguments="njl:JObject" JsonSample="{x:Null}" Settings="{x:Null}" DisplayName="Deserialize Job Payload" JsonObject="[payloadObj]" JsonString="[If(String.IsNullOrWhiteSpace(in_PayloadJson), &quot;{}&quot;, in_PayloadJson)]" sap2010:WorkflowViewState.IdRef="DeserializeJson_1" />
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_2">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[rxIdStr]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[If(payloadObj("prescription_id") IsNot Nothing, payloadObj("prescription_id").ToString(), "")]</InArgument></Assign.Value>
+          </Assign>
+          <If Condition="[String.IsNullOrWhiteSpace(rxIdStr)]" DisplayName="Verify Prescription ID" sap2010:WorkflowViewState.IdRef="If_1">
+            <If.Then>
+              <Throw Exception="[New ArgumentException(&quot;Missing prescription_id in PROCESS_PRESCRIPTION payload.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_1" />
+            </If.Then>
+          </If>
+          <ui:InvokeWorkflowFile DisplayName="Invoke Backend Prescription Extraction" WorkflowFileName="Utilities\CallBackendAPI.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_1">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Url">[in_BackendBaseUrl.TrimEnd("/"c) &amp; "/api/v1/prescriptions/" &amp; rxIdStr &amp; "/extract"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Method">["POST"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Body">["{}"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+              <OutArgument x:TypeArguments="x:Int32" x:Key="out_StatusCode">[apiStatus]</OutArgument>
+              <OutArgument x:TypeArguments="x:String" x:Key="out_ResponseText">[apiResp]</OutArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+          <If Condition="[apiStatus &lt;&gt; 200]" DisplayName="Verify Backend Extraction HTTP 200" sap2010:WorkflowViewState.IdRef="If_2">
+            <If.Then>
+              <Throw Exception="[New System.IO.IOException($&quot;Backend extraction returned HTTP {apiStatus}: {apiResp}&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_2" />
+            </If.Then>
+          </If>
+          <ui:DeserializeJson x:TypeArguments="njl:JObject" JsonSample="{x:Null}" Settings="{x:Null}" DisplayName="Parse Extraction Result" JsonObject="[resObj]" JsonString="[apiResp]" sap2010:WorkflowViewState.IdRef="DeserializeJson_2" />
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_3">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[out_ResultJson]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[New JObject(New JProperty("prescription_id", rxIdStr), New JProperty("provider_used", If(resObj("provider_used") IsNot Nothing, resObj("provider_used").ToString(), "")), New JProperty("medical_verification_status", "VERIFICATION_REQUIRED"), New JProperty("automation_completed", True)).ToString()]</InArgument></Assign.Value>
+          </Assign>
+          <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="Log Extraction Routing" WorkflowFileName="Utilities\WriteExecutionLog.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_2">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Message">[$"Prescription {rxIdStr} extracted via backend AI service and routed for clinician verification."]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Level">["INFO"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_WorkflowName">["ProcessPrescription"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[in_BackendBaseUrl]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[in_JobUid]</InArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_4">
+            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+          </Assign>
+        </Sequence>
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument>
+            <Assign sap2010:WorkflowViewState.IdRef="Assign_5">
+              <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorMessage]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:String">[exception.Message]</InArgument></Assign.Value>
+            </Assign>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+  </Sequence>
+</Activity>

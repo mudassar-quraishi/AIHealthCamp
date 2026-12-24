@@ -1,0 +1,80 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="UpdateJobStatus"
+  xmlns:this="clr-namespace:"
+  this:UpdateJobStatus.in_ErrorCode=""
+  this:UpdateJobStatus.in_ErrorMessage=""
+  this:UpdateJobStatus.in_ErrorCategory="SYSTEM"
+  this:UpdateJobStatus.in_ResultJson="{}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotApiKey" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotId" Type="InArgument(x:String)" />
+    <x:Property Name="in_JobUid" Type="InArgument(x:String)" />
+    <x:Property Name="in_Success" Type="InArgument(x:Boolean)" />
+    <x:Property Name="in_ResultJson" Type="InArgument(x:String)" />
+    <x:Property Name="in_ErrorCode" Type="InArgument(x:String)" />
+    <x:Property Name="in_ErrorMessage" Type="InArgument(x:String)" />
+    <x:Property Name="in_ErrorCategory" Type="InArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Report Job Outcome to Backend" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="njl:JObject" Name="resToken" />
+      <Variable x:TypeArguments="x:String" Name="payloadText" />
+      <Variable x:TypeArguments="x:Int32" Name="apiStatus" />
+      <Variable x:TypeArguments="x:String" Name="apiResp" />
+    </Sequence.Variables>
+    <If Condition="[Not String.IsNullOrWhiteSpace(in_JobUid)]" DisplayName="Verify Job UID Present" sap2010:WorkflowViewState.IdRef="If_1">
+      <If.Then>
+        <Sequence DisplayName="Build and POST Job Result" sap2010:WorkflowViewState.IdRef="Sequence_2">
+          <Assign DisplayName="Parse Result JSON" sap2010:WorkflowViewState.IdRef="Assign_1">
+            <Assign.To><OutArgument x:TypeArguments="njl:JObject">[resToken]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="njl:JObject">[JObject.Parse(If(String.IsNullOrWhiteSpace(in_ResultJson), "{}", in_ResultJson))]</InArgument></Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assemble Outcome Body" sap2010:WorkflowViewState.IdRef="Assign_2">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[payloadText]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[New JObject(New JProperty("robot_id", in_RobotId), New JProperty("success", in_Success), New JProperty("result_payload", resToken), New JProperty("error_code", If(in_ErrorCode, "")), New JProperty("error_message", If(in_ErrorMessage, "")), New JProperty("error_category", If(in_ErrorCategory, "SYSTEM"))).ToString()]</InArgument></Assign.Value>
+          </Assign>
+          <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="POST Job Outcome" WorkflowFileName="Utilities\CallBackendAPI.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_1">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Url">[in_BackendBaseUrl.TrimEnd("/"c) &amp; "/api/v1/rpa/jobs/" &amp; in_JobUid &amp; "/result"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Method">["POST"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Body">[payloadText]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+              <OutArgument x:TypeArguments="x:Int32" x:Key="out_StatusCode">[apiStatus]</OutArgument>
+              <OutArgument x:TypeArguments="x:String" x:Key="out_ResponseText">[apiResp]</OutArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+        </Sequence>
+      </If.Then>
+    </If>
+  </Sequence>
+</Activity>

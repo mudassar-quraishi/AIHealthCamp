@@ -1,0 +1,94 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="SendMedicationReminder"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_PayloadJson" Type="InArgument(x:String)" />
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotApiKey" Type="InArgument(x:String)" />
+    <x:Property Name="in_JobUid" Type="InArgument(x:String)" />
+    <x:Property Name="out_Success" Type="OutArgument(x:Boolean)" />
+    <x:Property Name="out_ResultJson" Type="OutArgument(x:String)" />
+    <x:Property Name="out_ErrorMessage" Type="OutArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Web.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Web.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="SendMedicationReminder Workflow" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="njl:JObject" Name="payloadObj" />
+      <Variable x:TypeArguments="x:String" Name="idemKey" />
+    </Sequence.Variables>
+    <Assign sap2010:WorkflowViewState.IdRef="Assign_Init">
+      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+    </Assign>
+    <TryCatch DisplayName="Guarded Reminder Dispatch" sap2010:WorkflowViewState.IdRef="TryCatch_1">
+      <TryCatch.Try>
+        <Sequence DisplayName="Verify Idempotency and Dispatch" sap2010:WorkflowViewState.IdRef="Sequence_2">
+          <ui:DeserializeJson x:TypeArguments="njl:JObject" JsonSample="{x:Null}" Settings="{x:Null}" DisplayName="Deserialize Reminder Payload" JsonObject="[payloadObj]" JsonString="[If(String.IsNullOrWhiteSpace(in_PayloadJson), &quot;{}&quot;, in_PayloadJson)]" sap2010:WorkflowViewState.IdRef="DeserializeJson_1" />
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Idem">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[idemKey]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[If(payloadObj("idempotency_key") IsNot Nothing, payloadObj("idempotency_key").ToString(), "none")]</InArgument></Assign.Value>
+          </Assign>
+          <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="Log Reminder Dispatch" WorkflowFileName="Utilities\WriteExecutionLog.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_1">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Message">[$"Dispatched reminder job with idempotency key {idemKey}."]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Level">["INFO"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_WorkflowName">["SendMedicationReminder"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[in_BackendBaseUrl]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[in_JobUid]</InArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Res">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[out_ResultJson]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[New JObject(New JProperty("idempotency_key", idemKey), New JProperty("dispatched_by", "UIPATH_ROBOT"), New JProperty("status", "SENT_LOCAL_ADAPTER")).ToString()]</InArgument></Assign.Value>
+          </Assign>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_Ok">
+            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+          </Assign>
+        </Sequence>
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument>
+            <Assign sap2010:WorkflowViewState.IdRef="Assign_Err">
+              <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorMessage]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:String">[exception.Message]</InArgument></Assign.Value>
+            </Assign>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+  </Sequence>
+</Activity>

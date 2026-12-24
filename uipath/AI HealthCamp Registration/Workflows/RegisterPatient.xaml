@@ -1,0 +1,324 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="RegisterPatient"
+  xmlns:this="clr-namespace:"
+  this:RegisterPatient.in_BackendBaseUrl=""
+  this:RegisterPatient.in_RobotApiKey=""
+  this:RegisterPatient.in_JobUid=""
+  this:RegisterPatient.in_PayloadJson=""
+  this:RegisterPatient.in_PendingFilePath=""
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sc="clr-namespace:System.Collections;assembly=System.Private.CoreLib"
+  xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common"
+  xmlns:ue="clr-namespace:UiPath.Excel;assembly=UiPath.Excel.Activities"
+  xmlns:ueab="clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_DataPath" Type="InArgument(x:String)" />
+    <x:Property Name="in_PendingFilePath" Type="InArgument(x:String)" />
+    <x:Property Name="in_PayloadJson" Type="InArgument(x:String)" />
+    <x:Property Name="in_BackendBaseUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_RobotApiKey" Type="InArgument(x:String)" />
+    <x:Property Name="in_JobUid" Type="InArgument(x:String)" />
+    <x:Property Name="out_Success" Type="OutArgument(x:Boolean)" />
+    <x:Property Name="out_RegistrationId" Type="OutArgument(x:String)" />
+    <x:Property Name="out_ResultJson" Type="OutArgument(x:String)" />
+    <x:Property Name="out_ErrorMessage" Type="OutArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Excel</x:String>
+      <x:String>UiPath.Excel.Model</x:String>
+      <x:String>UiPath.Excel.Activities.Business</x:String>
+      <x:String>UiPath.Web.Activities</x:String>
+      <x:String>UiPath.Shared.Activities</x:String>
+      <x:String>System.Xml.Serialization</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities.Design</AssemblyReference>
+      <AssemblyReference>UiPath.Web.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Platform</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="RegisterPatient Workflow" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="rawJson" Default="" />
+      <Variable x:TypeArguments="njl:JObject" Name="jObj" />
+      <Variable x:TypeArguments="x:String" Name="requestId" Default="" />
+      <Variable x:TypeArguments="x:String" Name="fullName" Default="" />
+      <Variable x:TypeArguments="x:String" Name="ageStr" Default="" />
+      <Variable x:TypeArguments="x:String" Name="genderStr" Default="" />
+      <Variable x:TypeArguments="x:String" Name="mobileNumber" Default="" />
+      <Variable x:TypeArguments="x:String" Name="addressStr" Default="" />
+      <Variable x:TypeArguments="x:String" Name="healthService" Default="" />
+      <Variable x:TypeArguments="x:Boolean" Name="isValid" Default="False" />
+      <Variable x:TypeArguments="x:String" Name="valErr" Default="" />
+      <Variable x:TypeArguments="x:String" Name="workbookPath" />
+      <Variable x:TypeArguments="sd:DataTable" Name="dtExisting" />
+      <Variable x:TypeArguments="x:Boolean" Name="duplicateFound" Default="False" />
+      <Variable x:TypeArguments="x:Int32" Name="lastRow" Default="1" />
+      <Variable x:TypeArguments="x:Int32" Name="nextRow" Default="2" />
+      <Variable x:TypeArguments="sd:DataTable" Name="dtVerify" />
+      <Variable x:TypeArguments="x:Boolean" Name="readbackMatched" Default="False" />
+      <Variable x:TypeArguments="x:String" Name="confirmationText" />
+      <Variable x:TypeArguments="x:String" Name="resultJsonText" />
+      <Variable x:TypeArguments="x:String" Name="errCode" />
+      <Variable x:TypeArguments="x:String" Name="errCat" />
+    </Sequence.Variables>
+    <Assign DisplayName="Default Outputs" sap2010:WorkflowViewState.IdRef="Assign_Init">
+      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+    </Assign>
+    <TryCatch DisplayName="Protected Registration Processing" sap2010:WorkflowViewState.IdRef="TryCatch_1">
+      <TryCatch.Try>
+        <Sequence DisplayName="Execute Idempotent Excel Registration" sap2010:WorkflowViewState.IdRef="Sequence_Try">
+          <If Condition="[Not String.IsNullOrWhiteSpace(in_PendingFilePath)]" DisplayName="Read Payload Source" sap2010:WorkflowViewState.IdRef="If_ReadSource">
+            <If.Then>
+              <ui:ReadTextFile File="{x:Null}" Content="[rawJson]" DisplayName="Read Pending JSON" FileName="[in_PendingFilePath]" sap2010:WorkflowViewState.IdRef="ReadTextFile_1" />
+            </If.Then>
+            <If.Else>
+              <Assign DisplayName="Use Inline Payload JSON" sap2010:WorkflowViewState.IdRef="Assign_RawJson">
+                <Assign.To><OutArgument x:TypeArguments="x:String">[rawJson]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_PayloadJson, "{}")]</InArgument></Assign.Value>
+              </Assign>
+            </If.Else>
+          </If>
+          <ui:DeserializeJson x:TypeArguments="njl:JObject" JsonSample="{x:Null}" Settings="{x:Null}" DisplayName="Deserialize Registration JSON" JsonObject="[jObj]" JsonString="[rawJson]" sap2010:WorkflowViewState.IdRef="DeserializeJson_1" />
+          <ui:MultipleAssign DisplayName="Extract Registration Fields" sap2010:WorkflowViewState.IdRef="MultipleAssign_1">
+            <ui:MultipleAssign.AssignOperations>
+              <scg:List x:TypeArguments="ui:AssignOperation" Capacity="8">
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[requestId]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("request_id") IsNot Nothing, jObj("request_id").ToString().Trim(), "req_unknown")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[fullName]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("full_name") IsNot Nothing, jObj("full_name").ToString().Trim(), "")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[ageStr]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("age") IsNot Nothing, jObj("age").ToString().Trim(), "")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[genderStr]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("gender") IsNot Nothing, jObj("gender").ToString().Trim(), "")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[mobileNumber]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("mobile_number") IsNot Nothing, jObj("mobile_number").ToString().Trim(), "")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[addressStr]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("address") IsNot Nothing, jObj("address").ToString().Trim(), "")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+                <ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:String">[healthService]</OutArgument></ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:String">[If(jObj("health_service") IsNot Nothing, jObj("health_service").ToString().Trim(), "")]</InArgument></ui:AssignOperation.Value></ui:AssignOperation>
+              </scg:List>
+            </ui:MultipleAssign.AssignOperations>
+          </ui:MultipleAssign>
+          <ui:InvokeWorkflowFile DisplayName="Validate Mandatory Payload" WorkflowFileName="Utilities\ValidatePayload.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_Val">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_FullName">[fullName]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Age">[ageStr]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Gender">[genderStr]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_MobileNumber">[mobileNumber]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Address">[addressStr]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_HealthService">[healthService]</InArgument>
+              <OutArgument x:TypeArguments="x:Boolean" x:Key="out_IsValid">[isValid]</OutArgument>
+              <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorMessage">[valErr]</OutArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+          <If Condition="[Not isValid]" DisplayName="Reject Invalid Registration Business Rule" sap2010:WorkflowViewState.IdRef="If_Invalid">
+            <If.Then>
+              <Throw DisplayName="Throw Business Validation Error" Exception="[New BusinessRuleException(valErr)]" sap2010:WorkflowViewState.IdRef="Throw_1" />
+            </If.Then>
+          </If>
+          <Assign DisplayName="Resolve Workbook Path" sap2010:WorkflowViewState.IdRef="Assign_WbPath">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[workbookPath]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(in_DataPath, "registrations.xlsx")]</InArgument></Assign.Value>
+          </Assign>
+          <ui:RetryScope ContinueOnError="False" DisplayName="Retry Excel Write &amp; Verification on Lock" NumberOfRetries="[3]" RetryInterval="[TimeSpan.FromSeconds(2)]" sap2010:WorkflowViewState.IdRef="RetryScope_1">
+            <ui:RetryScope.ActivityBody>
+              <ActivityAction>
+                <Sequence DisplayName="Excel Safe Write &amp; Verify Sequence" sap2010:WorkflowViewState.IdRef="Sequence_ExcelRetry">
+                  <ueab:ExcelProcessScopeX DisplayAlerts="False" ExistingProcessAction="{x:Null}" FileConflictResolution="CloseWithoutSaving" LaunchMethod="Automation" LaunchTimeout="{x:Null}" MacroSettings="{x:Null}" ProcessMode="AlwaysCreateNew" ShowExcelWindow="False" DisplayName="Excel Process Scope" sap2010:WorkflowViewState.IdRef="ExcelProcessScopeX_1">
+                    <ueab:ExcelProcessScopeX.Body>
+                      <ActivityAction x:TypeArguments="ui:IExcelProcess">
+                        <ActivityAction.Argument><DelegateInArgument x:TypeArguments="ui:IExcelProcess" Name="ExcelProcessScopeTag" /></ActivityAction.Argument>
+                        <ueab:ExcelApplicationCard AutoSave="True" CreateNewFile="True" DisplayName="Use Registrations Excel" ResizeWindow="None" WorkbookPath="[workbookPath]" sap2010:WorkflowViewState.IdRef="ExcelApplicationCard_1">
+                          <ueab:ExcelApplicationCard.Body>
+                            <ActivityAction x:TypeArguments="ue:IWorkbookQuickHandle">
+                              <ActivityAction.Argument><DelegateInArgument x:TypeArguments="ue:IWorkbookQuickHandle" Name="Excel" /></ActivityAction.Argument>
+                              <Sequence DisplayName="Check Duplicates, Write Row &amp; Verify Readback" sap2010:WorkflowViewState.IdRef="Sequence_Workbook">
+                                <ueab:ReadRangeX DisplayName="Read Existing Registrations" HasHeaders="True" Range="[Excel.Sheet(&quot;registrations&quot;)]" SaveTo="[dtExisting]" VisibleOnly="False" sap2010:WorkflowViewState.IdRef="ReadRangeX_1" />
+                                <Assign DisplayName="Reset Duplicate Flag" sap2010:WorkflowViewState.IdRef="Assign_DupReset">
+                                  <Assign.To><OutArgument x:TypeArguments="x:Boolean">[duplicateFound]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+                                </Assign>
+                                <If Condition="[dtExisting IsNot Nothing AndAlso dtExisting.Columns.Contains(&quot;Registration ID&quot;) AndAlso dtExisting.Columns.Contains(&quot;Mobile Number&quot;) AndAlso dtExisting.Columns.Contains(&quot;Full Name&quot;)]" DisplayName="Guard Columns Before Duplicate Scan" sap2010:WorkflowViewState.IdRef="If_ColsExist">
+                                  <If.Then>
+                                    <ui:ForEach x:TypeArguments="sd:DataRow" CurrentIndex="{x:Null}" DisplayName="Scan Existing Rows for Duplicate" Values="[dtExisting.Rows]" sap2010:WorkflowViewState.IdRef="ForEach_Dup">
+                                      <ui:ForEach.Body>
+                                        <ActivityAction x:TypeArguments="sd:DataRow">
+                                          <ActivityAction.Argument><DelegateInArgument x:TypeArguments="sd:DataRow" Name="row" /></ActivityAction.Argument>
+                                          <Sequence DisplayName="Compare Row Identity" sap2010:WorkflowViewState.IdRef="Sequence_DupCmp">
+                                            <If Condition="[row(&quot;Registration ID&quot;) IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(row(&quot;Registration ID&quot;).ToString()) AndAlso row(&quot;Mobile Number&quot;).ToString().Trim() = mobileNumber AndAlso row(&quot;Full Name&quot;).ToString().Trim().ToLowerInvariant() = fullName.ToLowerInvariant() AndAlso row(&quot;Health Service&quot;).ToString().Trim().ToLowerInvariant() = healthService.ToLowerInvariant()]" DisplayName="Match Active Candidate + Service" sap2010:WorkflowViewState.IdRef="If_MatchRow">
+                                              <If.Then>
+                                                <Sequence DisplayName="Reuse Existing ID (Idempotent Skip)" sap2010:WorkflowViewState.IdRef="Sequence_DupHit">
+                                                  <Assign sap2010:WorkflowViewState.IdRef="Assign_DupHit1">
+                                                    <Assign.To><OutArgument x:TypeArguments="x:Boolean">[duplicateFound]</OutArgument></Assign.To>
+                                                    <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+                                                  </Assign>
+                                                  <Assign sap2010:WorkflowViewState.IdRef="Assign_DupHit2">
+                                                    <Assign.To><OutArgument x:TypeArguments="x:String">[out_RegistrationId]</OutArgument></Assign.To>
+                                                    <Assign.Value><InArgument x:TypeArguments="x:String">[row("Registration ID").ToString().Trim()]</InArgument></Assign.Value>
+                                                  </Assign>
+                                                </Sequence>
+                                              </If.Then>
+                                            </If>
+                                          </Sequence>
+                                        </ActivityAction>
+                                      </ui:ForEach.Body>
+                                    </ui:ForEach>
+                                  </If.Then>
+                                </If>
+                                <If Condition="[Not duplicateFound]" DisplayName="Append Verified Row If Unique" sap2010:WorkflowViewState.IdRef="If_WriteNew">
+                                  <If.Then>
+                                    <Sequence DisplayName="Write and Verify New Excel Row" sap2010:WorkflowViewState.IdRef="Sequence_WriteVerify">
+                                      <ueab:FindFirstLastDataRowX FirstRowIndex="{x:Null}" BlankRowsToSkip="0" ColumnName="Registration ID" ConfigureLastRowAs="LastPopulatedRow" DisplayName="Find Last Populated Row" FirstRowOffset="0" HasHeaders="True" LastRowIndex="[lastRow]" LastRowOffset="0" Range="[Excel.Sheet(&quot;registrations&quot;)]" VisibleRowsOnly="False" sap2010:WorkflowViewState.IdRef="FindFirstLastDataRowX_1" />
+                                      <Assign DisplayName="Compute Next Row" sap2010:WorkflowViewState.IdRef="Assign_NextRow">
+                                        <Assign.To><OutArgument x:TypeArguments="x:Int32">[nextRow]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(lastRow &lt; 2, 2, lastRow + 1)]</InArgument></Assign.Value>
+                                      </Assign>
+                                      <Assign DisplayName="Generate Unique Registration ID" sap2010:WorkflowViewState.IdRef="Assign_RegId">
+                                        <Assign.To><OutArgument x:TypeArguments="x:String">[out_RegistrationId]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="x:String">["HC" &amp; Now.Year.ToString() &amp; (nextRow - 1).ToString("D4")]</InArgument></Assign.Value>
+                                      </Assign>
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;A&quot; &amp; nextRow)]" DisplayName="Write Reg ID" Value="[out_RegistrationId]" sap2010:WorkflowViewState.IdRef="WriteCellX_1" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;B&quot; &amp; nextRow)]" DisplayName="Write Full Name" Value="[fullName]" sap2010:WorkflowViewState.IdRef="WriteCellX_2" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;C&quot; &amp; nextRow)]" DisplayName="Write Age" Value="[ageStr]" sap2010:WorkflowViewState.IdRef="WriteCellX_3" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;D&quot; &amp; nextRow)]" DisplayName="Write Gender" Value="[genderStr]" sap2010:WorkflowViewState.IdRef="WriteCellX_4" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;E&quot; &amp; nextRow)]" DisplayName="Write Mobile" Value="[mobileNumber]" sap2010:WorkflowViewState.IdRef="WriteCellX_5" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;F&quot; &amp; nextRow)]" DisplayName="Write Address" Value="[addressStr]" sap2010:WorkflowViewState.IdRef="WriteCellX_6" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;G&quot; &amp; nextRow)]" DisplayName="Write Service" Value="[healthService]" sap2010:WorkflowViewState.IdRef="WriteCellX_7" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;H&quot; &amp; nextRow)]" DisplayName="Write Date" Value="[Now.ToString(&quot;yyyy-MM-dd&quot;)]" sap2010:WorkflowViewState.IdRef="WriteCellX_8" />
+                                      <ueab:WriteCellX Cell="[Excel.Sheet(&quot;registrations&quot;).Cell(&quot;I&quot; &amp; nextRow)]" DisplayName="Write Status" Value="[&quot;Confirmed&quot;]" sap2010:WorkflowViewState.IdRef="WriteCellX_9" />
+                                      <ueab:ReadRangeX DisplayName="Verify Persistence via Sheet Readback" HasHeaders="True" Range="[Excel.Sheet(&quot;registrations&quot;)]" SaveTo="[dtVerify]" VisibleOnly="False" sap2010:WorkflowViewState.IdRef="ReadRangeX_Verify" />
+                                      <Assign DisplayName="Reset Readback Match Flag" sap2010:WorkflowViewState.IdRef="Assign_RbReset">
+                                        <Assign.To><OutArgument x:TypeArguments="x:Boolean">[readbackMatched]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+                                      </Assign>
+                                      <ui:ForEach x:TypeArguments="sd:DataRow" CurrentIndex="{x:Null}" DisplayName="Scan Sheet for Persisted Reg ID" Values="[dtVerify.Rows]" sap2010:WorkflowViewState.IdRef="ForEach_Verify">
+                                        <ui:ForEach.Body>
+                                          <ActivityAction x:TypeArguments="sd:DataRow">
+                                            <ActivityAction.Argument><DelegateInArgument x:TypeArguments="sd:DataRow" Name="vrow" /></ActivityAction.Argument>
+                                            <If Condition="[vrow(&quot;Registration ID&quot;) IsNot Nothing AndAlso vrow(&quot;Registration ID&quot;).ToString().Trim() = out_RegistrationId]" DisplayName="Check Persisted ID Match" sap2010:WorkflowViewState.IdRef="If_VerifyHit">
+                                              <If.Then>
+                                                <Assign sap2010:WorkflowViewState.IdRef="Assign_VerifyOk">
+                                                  <Assign.To><OutArgument x:TypeArguments="x:Boolean">[readbackMatched]</OutArgument></Assign.To>
+                                                  <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+                                                </Assign>
+                                              </If.Then>
+                                            </If>
+                                          </ActivityAction>
+                                        </ui:ForEach.Body>
+                                      </ui:ForEach>
+                                      <If Condition="[Not readbackMatched]" DisplayName="Assert Readback Persistence Match" sap2010:WorkflowViewState.IdRef="If_ReadbackFail">
+                                        <If.Then>
+                                          <Throw DisplayName="Throw Persistence Verification Error" Exception="[New System.IO.IOException(&quot;Post-write verification failed for Registration ID &quot; &amp; out_RegistrationId)]" sap2010:WorkflowViewState.IdRef="Throw_2" />
+                                        </If.Then>
+                                      </If>
+                                    </Sequence>
+                                  </If.Then>
+                                </If>
+                              </Sequence>
+                            </ActivityAction>
+                          </ueab:ExcelApplicationCard.Body>
+                        </ueab:ExcelApplicationCard>
+                      </ActivityAction>
+                    </ueab:ExcelProcessScopeX.Body>
+                  </ueab:ExcelProcessScopeX>
+                </Sequence>
+              </ActivityAction>
+            </ui:RetryScope.ActivityBody>
+            <ui:RetryScope.Condition>
+              <ActivityFunc x:TypeArguments="x:Boolean" />
+            </ui:RetryScope.Condition>
+          </ui:RetryScope>
+          <Assign DisplayName="Format Confirmation Slip" sap2010:WorkflowViewState.IdRef="Assign_ConfText">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[confirmationText]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[$"HEALTH CAMP REGISTRATION CONFIRMATION{Environment.NewLine}{Environment.NewLine}Registration ID: {out_RegistrationId}{Environment.NewLine}Name: {fullName}{Environment.NewLine}Age: {ageStr}{Environment.NewLine}Gender: {genderStr}{Environment.NewLine}Mobile: {mobileNumber}{Environment.NewLine}Address: {addressStr}{Environment.NewLine}Health Service: {healthService}{Environment.NewLine}Registration Date: {Now.ToString(&quot;yyyy-MM-dd&quot;)}{Environment.NewLine}Status: Confirmed{Environment.NewLine}Verified in Excel: True{Environment.NewLine}"]</InArgument></Assign.Value>
+          </Assign>
+          <ui:WriteTextFile File="{x:Null}" Output="{x:Null}" DisplayName="Write Confirmation Slip" FileName="[Path.Combine(in_DataPath, &quot;confirmations&quot;, out_RegistrationId &amp; &quot;.txt&quot;)]" Text="[confirmationText]" sap2010:WorkflowViewState.IdRef="WriteTextFile_Conf" />
+          <Assign DisplayName="Build Verified Result JSON" sap2010:WorkflowViewState.IdRef="Assign_ResJson">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[resultJsonText]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[New JObject(New JProperty("request_id", requestId), New JProperty("status", "success"), New JProperty("registration_id", out_RegistrationId), New JProperty("full_name", fullName), New JProperty("health_service", healthService), New JProperty("confirmation_file", "data/confirmations/" &amp; out_RegistrationId &amp; ".txt"), New JProperty("excel_row", nextRow), New JProperty("verified", True), New JProperty("duplicate_skipped", duplicateFound), New JProperty("processed_at", DateTime.UtcNow.ToString("o"))).ToString()]</InArgument></Assign.Value>
+          </Assign>
+          <ui:WriteTextFile File="{x:Null}" Output="{x:Null}" DisplayName="Write Result JSON" FileName="[Path.Combine(in_DataPath, &quot;results&quot;, requestId &amp; &quot;.json&quot;)]" Text="[resultJsonText]" sap2010:WorkflowViewState.IdRef="WriteTextFile_Res" />
+          <If Condition="[Not String.IsNullOrWhiteSpace(in_PendingFilePath)]" DisplayName="Delete Pending File After Verified Write" sap2010:WorkflowViewState.IdRef="If_DelPending">
+            <If.Then>
+              <ui:DeleteFileX DisplayName="Delete Processed Pending File" Path="[in_PendingFilePath]" sap2010:WorkflowViewState.IdRef="DeleteFileX_1" />
+            </If.Then>
+          </If>
+          <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="Log Verified Registration Success" WorkflowFileName="Utilities\WriteExecutionLog.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_LogOk">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Message">[$"Verified Excel registration {out_RegistrationId} (dupSkipped={duplicateFound})"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_Level">["INFO"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_WorkflowName">["RegisterPatient"]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_BackendBaseUrl">[in_BackendBaseUrl]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_RobotApiKey">[in_RobotApiKey]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_JobUid">[in_JobUid]</InArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+          <Assign DisplayName="Mark Out Success" sap2010:WorkflowViewState.IdRef="Assign_Ok">
+            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+          </Assign>
+          <Assign DisplayName="Set Out Result JSON" sap2010:WorkflowViewState.IdRef="Assign_OutRes">
+            <Assign.To><OutArgument x:TypeArguments="x:String">[out_ResultJson]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:String">[resultJsonText]</InArgument></Assign.Value>
+          </Assign>
+        </Sequence>
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument>
+            <Sequence DisplayName="Handle Registration Exception" sap2010:WorkflowViewState.IdRef="Sequence_Catch">
+              <ui:InvokeWorkflowFile ContinueOnError="True" DisplayName="Classify Registration Exception" WorkflowFileName="Framework\HandleException.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_Err">
+                <ui:InvokeWorkflowFile.Arguments>
+                  <InArgument x:TypeArguments="s:Exception" x:Key="in_Exception">[exception]</InArgument>
+                  <InArgument x:TypeArguments="x:String" x:Key="in_ContextName">["RegisterPatient"]</InArgument>
+                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorCode">[errCode]</OutArgument>
+                  <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorCategory">[errCat]</OutArgument>
+                  <OutArgument x:TypeArguments="x:String" x:Key="out_SafeMessage">[out_ErrorMessage]</OutArgument>
+                </ui:InvokeWorkflowFile.Arguments>
+              </ui:InvokeWorkflowFile>
+              <If Condition="[Not String.IsNullOrWhiteSpace(requestId)]" DisplayName="Write Failure Result JSON" sap2010:WorkflowViewState.IdRef="If_WriteFailJson">
+                <If.Then>
+                  <ui:WriteTextFile File="{x:Null}" Output="{x:Null}" DisplayName="Write Failure JSON" FileName="[Path.Combine(in_DataPath, &quot;results&quot;, requestId &amp; &quot;.json&quot;)]" Text="[New JObject(New JProperty(&quot;request_id&quot;, requestId), New JProperty(&quot;status&quot;, &quot;failed&quot;), New JProperty(&quot;error_code&quot;, errCode), New JProperty(&quot;message&quot;, out_ErrorMessage)).ToString()]" sap2010:WorkflowViewState.IdRef="WriteTextFile_Fail" />
+                </If.Then>
+              </If>
+              <Assign DisplayName="Mark Out Failed" sap2010:WorkflowViewState.IdRef="Assign_FailFlag">
+                <Assign.To><OutArgument x:TypeArguments="x:Boolean">[out_Success]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Boolean">[False]</InArgument></Assign.Value>
+              </Assign>
+            </Sequence>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+  </Sequence>
+</Activity>

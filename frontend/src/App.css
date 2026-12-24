@@ -1,0 +1,71 @@
+/* PulsePath AI Health Camp - Stitch Design System Styles */
+
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', sans-serif;
+    background-color: #f7fafd;
+    color: #181c1e;
+  }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c4c6cd;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #74777d;
+}
+
+/* Pulse Glow & Vector Animation */
+@keyframes subtle-pulse {
+  0%, 100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+.animate-subtle-pulse {
+  animation: subtle-pulse 3s infinite ease-in-out;
+}
+
+/* Print Stylesheet for Official Credential Pass */
+@media print {
+  header, footer, nav, button, .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding-top: 0 !important;
+  }
+
+  #credentialPassCard {
+    box-shadow: none !important;
+    border: 1px solid #74777d !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 700px !important;
+    page-break-inside: avoid;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+}

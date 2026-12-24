@@ -1,0 +1,16 @@
+{
+  "name": "CampPulse AI 2.0",
+  "short_name": "CampPulse AI",
+  "description": "Intelligent AI and RPA-Driven Health Camp Management and Continuous Patient Care Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7fafd",
+  "theme_color": "#0B1F33",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
