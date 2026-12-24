@@ -469,7 +469,7 @@ def _apply_rx_detail_line(med: dict, line: str) -> bool:
         elif k == "dose":
             med["dosage"] = v[:80]
         elif k in ("freq", "frequency"):
-            med["frequency"] = v[:140]
+            med["frequency"] = v[:80]
             abbrev, _, meal = _detect_frequency_and_meal(v)
             if abbrev:
                 med["frequency_abbreviation"] = abbrev
@@ -669,6 +669,18 @@ def _structure_ocr_text_with_groq(raw_text: str) -> Optional[dict]:
     return None
 
 
+def _clip_str(val: Optional[object], max_len: int) -> Optional[str]:
+    """Clamp optional text cleanly to PostgreSQL VARCHAR column bounds."""
+    if val is None:
+        return None
+    s = re.sub(r"\s+", " ", str(val)).strip()
+    if not s:
+        return None
+    if len(s) <= max_len:
+        return s
+    return s[: max(1, max_len - 3)].rstrip() + "..." if max_len > 12 else s[:max_len]
+
+
 def _run_gemini_vision(file_path: Path, mime_type: str) -> tuple[dict, str]:
     """Invoke Google Gemini Vision (`google-genai`) when GEMINI_API_KEY is configured."""
     from google import genai
@@ -677,19 +689,57 @@ def _run_gemini_vision(file_path: Path, mime_type: str) -> tuple[dict, str]:
     client = genai.Client(api_key=GEMINI_API_KEY)
     file_bytes = file_path.read_bytes()
 
-    response = client.models.generate_content(
-        model=GEMINI_VISION_MODEL,
-        contents=[
-            types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
-            UNTRUSTED_RX_SYSTEM_PROMPT,
-        ],
-        config=types.GenerateContentConfig(
-            temperature=0.1,
-            response_mime_type="application/json",
-        ),
-    )
-    parsed = json.loads(response.text)
-    return parsed, f"GEMINI_VISION ({GEMINI_VISION_MODEL})"
+    candidates: list[str] = []
+    for m in (
+        GEMINI_VISION_MODEL,
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-flash-latest",
+    ):
+        clean_m = (m or "").strip()
+        if clean_m and clean_m not in candidates:
+            candidates.append(clean_m)
+
+    response = None
+    used_model = candidates[0] if candidates else "gemini-3.5-flash-lite"
+    last_exc: Optional[Exception] = None
+    for idx, model_name in enumerate(candidates):
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=[
+                    types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
+                    UNTRUSTED_RX_SYSTEM_PROMPT,
+                ],
+                config=types.GenerateContentConfig(
+                    temperature=0.1,
+                    response_mime_type="application/json",
+                ),
+            )
+            used_model = model_name
+            break
+        except Exception as exc:
+            last_exc = exc
+            err_s = str(exc).lower()
+            is_model_unavailable = any(tok in err_s for tok in ("404", "not_found", "no longer available", "not found"))
+            if is_model_unavailable and idx + 1 < len(candidates):
+                continue
+            raise
+
+    if response is None:
+        raise last_exc or RuntimeError("No Gemini Vision model responded.")
+
+    raw_txt = (response.text or "").strip()
+    try:
+        parsed = json.loads(raw_txt)
+    except Exception:
+        m = re.search(r"\{.*\}", raw_txt, re.DOTALL)
+        if not m:
+            raise ValueError("Gemini Vision returned non-JSON output.")
+        parsed = json.loads(m.group(0))
+    if not isinstance(parsed, dict):
+        raise ValueError("Gemini Vision returned unexpected JSON shape.")
+    return parsed, _clip_str(f"GEMINI_VISION ({used_model})", 80) or "GEMINI_VISION"
 
 
 def _run_local_dev_extraction_adapter(doc: PrescriptionDocument, quality: dict) -> tuple[dict, str]:
@@ -892,56 +942,70 @@ def run_prescription_extraction(
     ).delete(synchronize_session=False)
 
     if raw_json.get("doctor_name") and not prescription.doctor_name:
-        prescription.doctor_name = str(raw_json["doctor_name"])[:120]
+        prescription.doctor_name = _clip_str(raw_json["doctor_name"], 120)
     if raw_json.get("clinic_or_hospital") and not prescription.clinic_or_hospital:
-        prescription.clinic_or_hospital = str(raw_json["clinic_or_hospital"])[:160]
+        prescription.clinic_or_hospital = _clip_str(raw_json["clinic_or_hospital"], 160)
 
-    raw_meds = raw_json.get("medicines") or []
-    any_uncertain = not raw_meds or quality.get("is_blurry", False) or raw_json.get("image_legibility") == "UNREADABLE"
+    raw_meds = [m for m in (raw_json.get("medicines") or []) if isinstance(m, dict)]
 
     for item in raw_meds:
-        m_name = item.get("medicine_name") or item.get("brand_name")
-        g_name = item.get("generic_name")
-        strength = item.get("strength")
-        dosage = item.get("dosage")
-        freq = item.get("frequency")
-        abbrev = (item.get("frequency_abbreviation") or "").upper().strip() or None
-        is_prn = abbrev in ("SOS", "PRN")
+        m_name = _clip_str(item.get("medicine_name") or item.get("brand_name"), 160)
+        b_name = _clip_str(item.get("brand_name"), 160)
+        g_name = _clip_str(item.get("generic_name"), 160)
+        strength = _clip_str(item.get("strength"), 80)
+        dosage = _clip_str(item.get("dosage"), 80)
+        freq = _clip_str(item.get("frequency"), 80)
+        abbrev_raw = _clip_str(item.get("frequency_abbreviation"), 20)
+        abbrev = abbrev_raw.upper() if abbrev_raw else None
+        inferred_abbrev, inferred_freq, inferred_meal = _detect_frequency_and_meal(
+            f"{freq or ''} {item.get('special_instructions') or ''}"
+        )
+        if not abbrev and inferred_abbrev:
+            abbrev = inferred_abbrev
+        if not freq and inferred_freq:
+            freq = inferred_freq
+        meal_instr = _clip_str(item.get("meal_instruction"), 80) or inferred_meal
+        prn_text = f"{freq or ''} {item.get('special_instructions') or ''}"
+        is_prn = (abbrev in ("SOS", "PRN")) or bool(
+            re.search(r"\b(?:sos|prn|as needed|when required|if required|if fever|if pain)\b", prn_text, re.IGNORECASE)
+        )
+        if is_prn and not abbrev:
+            abbrev = "SOS"
 
         catalog_match = _match_catalog_medicine(db, m_name, g_name, strength)
 
-        reasons = []
+        reasons: list[str] = []
         if item.get("uncertainty_reason"):
-            reasons.append(str(item["uncertainty_reason"]))
-        if not m_name:
+            reasons.append(str(item["uncertainty_reason"]).strip())
+        if not m_name and not any("unreadable" in r.lower() or "missing" in r.lower() for r in reasons):
             reasons.append("Medicine name unreadable or missing.")
         if not strength:
-            reasons.append("Medicine strength unclear.")
-        if not dosage:
+            reasons.append("Strength unclear.")
+        if not dosage and not any("dosage" in r.lower() for r in reasons):
             reasons.append("Dosage unit missing.")
         if not freq and not abbrev:
-            reasons.append("Dosing frequency missing — confirm timing before activating reminders.")
+            reasons.append("Frequency missing — confirm timing.")
         if not catalog_match:
-            reasons.append("Not matched in local formulary catalog — verify exact usage & dose carefully.")
+            reasons.append("Not in local catalog — verify usage & dose.")
 
         med_row = PrescriptionMedicine(
             prescription_id=prescription.id,
             catalog_medicine_id=catalog_match.id if catalog_match else None,
             medicine_name=m_name,
-            brand_name=item.get("brand_name") or (catalog_match.brand_name if catalog_match else m_name),
-            generic_name=g_name or (catalog_match.generic_name if catalog_match else None),
+            brand_name=b_name or _clip_str(catalog_match.brand_name if catalog_match else m_name, 160),
+            generic_name=g_name or _clip_str(catalog_match.generic_name if catalog_match else None, 160),
             strength=strength,
             dosage=dosage,
-            route=item.get("route") or "Oral",
+            route=_clip_str(item.get("route") or "Oral", 60),
             frequency=freq,
             frequency_abbreviation=abbrev,
             duration_days=item.get("duration_days") if isinstance(item.get("duration_days"), int) else None,
-            duration_text=item.get("duration_text"),
-            meal_instruction=item.get("meal_instruction"),
-            special_instructions=item.get("special_instructions"),
-            source_text_snippet=item.get("source_text_snippet"),
+            duration_text=_clip_str(item.get("duration_text"), 80),
+            meal_instruction=meal_instr,
+            special_instructions=str(item["special_instructions"]) if item.get("special_instructions") else None,
+            source_text_snippet=str(item["source_text_snippet"]) if item.get("source_text_snippet") else None,
             is_prn=is_prn,
-            uncertainty_reason=" ".join(reasons) if reasons else None,
+            uncertainty_reason=_clip_str(" ".join(reasons), 255) if reasons else None,
             requires_verification=bool(reasons),  # Advisory caution flag only — does not block patient self-scheduling
             is_verified=False,  # Self-uploaded AI/OCR parse is never stamped clinician-verified unless signed by a doctor
         )
@@ -956,7 +1020,7 @@ def run_prescription_extraction(
     ext_job = PrescriptionExtractionJob(
         prescription_id=prescription.id,
         automation_job_id=automation_job_id,
-        provider_used=provider_used,
+        provider_used=_clip_str(provider_used, 80) or "LOCAL_EXTRACTOR",
         raw_structured_json=raw_json,
         uncertainty_flags=uncertainty_flags,
         processing_ms=duration_ms,

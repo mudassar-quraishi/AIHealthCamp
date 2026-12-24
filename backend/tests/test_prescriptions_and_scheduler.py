@@ -499,12 +499,13 @@ def test_reportlab_prescription_pdf_extraction_and_schedule(client):
         verification_status="SCHEDULE_ACTIVE",
     )
 
-    up = client.post(
-        "/api/v1/prescriptions/upload",
-        headers=auth_headers(pat_tok),
-        data={"patient_profile_id": "1", "auto_extract_now": "true"},
-        files={"file": ("rx_uploaded_record.pdf", pdf_bytes, "application/pdf")},
-    )
+    with patch("services.vision_extractor.GEMINI_API_KEY", ""):
+        up = client.post(
+            "/api/v1/prescriptions/upload",
+            headers=auth_headers(pat_tok),
+            data={"patient_profile_id": "1", "auto_extract_now": "true"},
+            files={"file": ("rx_uploaded_record.pdf", pdf_bytes, "application/pdf")},
+        )
     assert up.status_code == 200, up.text
     body = up.json()
     rx = body["prescription"]
@@ -756,3 +757,64 @@ def test_admin_smtp_settings_and_transactional_email_dispatch(client, db_session
             headers=auth_headers(admin_tok),
             json={"enabled": False, "host": "", "port": 587, "security": "STARTTLS"},
         )
+
+
+def test_long_ocr_uncertainty_and_fields_truncate_cleanly_on_postgres(client, db_session):
+    """Ensure verbose OCR/LLM strings never cause PostgreSQL StringDataRightTruncation (500)."""
+    p1_tok = login_token(client, "patient@camppulse.demo")
+    me = client.get("/api/v1/auth/me", headers=auth_headers(p1_tok)).json()
+    profile_id = me["patient_profiles"][0]["id"]
+
+    buf = io.BytesIO()
+    img = Image.new("RGB", (500, 500), color="white")
+    draw = ImageDraw.Draw(img)
+    for x in range(40, 440, 35):
+        draw.rectangle([x, 120, x + 20, 300], fill="black")
+    img.save(buf, format="PNG")
+
+    oversized_extraction = (
+        {
+            "patient_name": None,
+            "doctor_name": "Dr. " + ("VeryLongName " * 15),
+            "clinic_or_hospital": "Clinic " + ("HealthCenter " * 20),
+            "prescription_date": None,
+            "follow_up_date": None,
+            "image_legibility": "PARTIAL",
+            "uncertainty_indicators": ["Garbled OCR test"],
+            "medicines": [
+                {
+                    "medicine_name": None,
+                    "brand_name": None,
+                    "generic_name": None,
+                    "strength": None,
+                    "dosage": None,
+                    "route": "Oral " + ("LongRoute " * 10),
+                    "frequency": "Very verbose frequency instructions exceeding 80 characters easily " * 2,
+                    "frequency_abbreviation": "TWICE_EVERY_MORNING_AND_NIGHT",
+                    "duration_days": None,
+                    "duration_text": "Duration " + ("Weeks " * 20),
+                    "meal_instruction": "AFTER_MEAL",
+                    "special_instructions": "if ooa..vs",
+                    "source_text_snippet": "Tab SOO Orel After rt*sats requeed if ooa..vs",
+                    "uncertainty_reason": "Medicine name and dosage are illegible/garbled in OCR. " + ("Extra detailed reason. " * 15),
+                }
+            ],
+        },
+        "LOCAL_OCR_GROQ_" + ("LONG_PROVIDER_SUFFIX_" * 5),
+    )
+
+    with (
+        patch("services.vision_extractor.GEMINI_API_KEY", ""),
+        patch("services.vision_extractor._run_local_dev_extraction_adapter", return_value=oversized_extraction),
+    ):
+        up = client.post(
+            "/api/v1/prescriptions/upload",
+            headers=auth_headers(p1_tok),
+            files={"file": ("garbled_rx.png", buf.getvalue(), "image/png")},
+            data={"patient_profile_id": str(profile_id), "auto_extract_now": "true"},
+        )
+    assert up.status_code == 200, up.text
+    med = up.json()["prescription"]["medicines"][0]
+    assert len(med["uncertainty_reason"]) <= 255
+    assert len(med["frequency"]) <= 80
+    assert len(med["frequency_abbreviation"]) <= 20

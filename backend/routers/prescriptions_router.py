@@ -329,36 +329,52 @@ async def upload_prescription(
             "prescription": _serialize_prescription(rx, db, language=language),
         }
 
-    job, _ = enqueue_automation_job(
-        db,
-        job_type="PROCESS_PRESCRIPTION",
-        payload={"prescription_id": rx.id, "prescription_uid": rx.prescription_uid, "document_id": doc.id},
-        related_entity_type="Prescription",
-        related_entity_id=rx.prescription_uid,
-        idempotency_key=f"PROCESS_PRESCRIPTION:{rx.id}:{doc.id}",
-        priority=1,
-    )
+    try:
+        job, _ = enqueue_automation_job(
+            db,
+            job_type="PROCESS_PRESCRIPTION",
+            payload={"prescription_id": rx.id, "prescription_uid": rx.prescription_uid, "document_id": doc.id},
+            related_entity_type="Prescription",
+            related_entity_id=rx.prescription_uid,
+            idempotency_key=f"PROCESS_PRESCRIPTION:{rx.id}:{doc.id}",
+            priority=1,
+        )
 
-    if auto_extract_now:
-        rx.status = "PROCESSING"
-        rx.automation_status = "PROCESSING"
-        run_prescription_extraction(db, rx, automation_job_id=job.id)
-        job.status = "COMPLETED"
-        job.completed_at = datetime.now(timezone.utc)
-        job.result_json = {"prescription_uid": rx.prescription_uid, "medical_status": rx.status}
-    else:
-        rx.status = "QUEUED"
+        if auto_extract_now:
+            rx.status = "PROCESSING"
+            rx.automation_status = "PROCESSING"
+            run_prescription_extraction(db, rx, automation_job_id=job.id)
+            job.status = "COMPLETED"
+            job.completed_at = datetime.now(timezone.utc)
+            job.result_json = {"prescription_uid": rx.prescription_uid, "medical_status": rx.status}
+        else:
+            rx.status = "QUEUED"
 
-    write_audit_log(
-        db,
-        action="PRESCRIPTION_UPLOADED",
-        entity_type="Prescription",
-        entity_id=rx.prescription_uid,
-        user=current_user,
-        metadata={"job_uid": job.job_uid, "auto_extract_now": auto_extract_now},
-    )
-    db.commit()
-    db.refresh(rx)
+        write_audit_log(
+            db,
+            action="PRESCRIPTION_UPLOADED",
+            entity_type="Prescription",
+            entity_id=rx.prescription_uid,
+            user=current_user,
+            metadata={"job_uid": job.job_uid, "auto_extract_now": auto_extract_now},
+        )
+        db.commit()
+        db.refresh(rx)
+    except HTTPException:
+        db.rollback()
+        orphan_path = VAULT_PATH / doc.stored_rel_path
+        if orphan_path.is_file():
+            orphan_path.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        db.rollback()
+        orphan_path = VAULT_PATH / doc.stored_rel_path
+        if orphan_path.is_file():
+            orphan_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to process uploaded prescription cleanly: {str(exc)[:220]}",
+        )
     schedule_proposals = []
     try:
         schedule_proposals = propose_schedule_candidates(rx)

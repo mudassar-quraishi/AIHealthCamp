@@ -53,7 +53,16 @@ import db  # noqa: E402
 import db_models  # noqa: E402
 from config import ROBOT_API_KEY  # noqa: E402
 from main import app  # noqa: E402
+from security import ai_rate_limiter, auth_rate_limiter, upload_rate_limiter  # noqa: E402
 from seed import seed_platform_data  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_test_rate_limits():
+    auth_rate_limiter._hits.clear()
+    upload_rate_limiter._hits.clear()
+    ai_rate_limiter._hits.clear()
+    yield
 
 
 @pytest.fixture(scope="session", autouse=True)

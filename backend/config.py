@@ -94,7 +94,7 @@ DOCUMENT_URL_SIGNING_KEY = os.getenv("DOCUMENT_URL_SIGNING_KEY") or _DEV_SECRETS
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_VISION_MODEL = os.getenv("GEMINI_VISION_MODEL", "gemini-2.5-flash")
+GEMINI_VISION_MODEL = os.getenv("GEMINI_VISION_MODEL", "gemini-3.5-flash-lite")
 
 # UiPath RPA
 UIPATH_EXE_PATH = os.getenv("UIPATH_EXE_PATH", "")
