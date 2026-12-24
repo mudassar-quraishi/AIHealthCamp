@@ -23,6 +23,9 @@ uipath/**/CLAUDE.md
 *.pdf
 *.pptx
 *.docx
+!/CampPulse_AI_PPT.pptx
+!/CampPulse_AI_Project_Report.docx
+!/CampPulseAI_Research Paper.pdf
 *.tex
 *.aux
 *.toc
